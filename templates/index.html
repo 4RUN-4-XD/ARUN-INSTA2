@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Waleed — Premium DM Sender</title>
+ 
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+ 
+    <style>
+      :root {
+        --primary-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        --glass-bg: rgba(255, 255, 255, 0.85);
+        --glass-border: rgba(255, 255, 255, 0.18);
+      }
+ 
+      body {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+        background-size: 400% 400%;
+        animation: gradient 15s ease infinite;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        color: #1e293b;
+      }
+ 
+      @keyframes gradient {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+      }
+ 
+      .card-hero {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        transition: transform 0.3s ease;
+      }
+ 
+      .brand-icon {
+        background: var(--primary-gradient);
+        width: 60px;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 18px;
+        color: white;
+        font-size: 1.5rem;
+        box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+      }
+ 
+      .form-control {
+        border-radius: 12px;
+        padding: 12px 15px;
+        border: 1px solid #e2e8f0;
+        background: rgba(255, 255, 255, 0.9);
+        transition: all 0.3s ease;
+      }
+ 
+      .form-control:focus {
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+        border-color: #6366f1;
+      }
+ 
+      .btn-primary {
+        background: var(--primary-gradient);
+        border: none;
+        border-radius: 12px;
+        padding: 12px 30px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+      }
+ 
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(168, 85, 247, 0.4);
+      }
+ 
+      .progress {
+        height: 12px;
+        border-radius: 10px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+      }
+ 
+      .status-box {
+        background: #0f172a;
+        color: #38bdf8;
+        font-family: 'Courier New', Courier, monospace;
+        border-radius: 12px;
+        border-left: 4px solid #38bdf8;
+      }
+ 
+      .footer-note {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.85rem;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+ 
+      /* Custom File Upload Styling */
+      input[type="file"]::file-selector-button {
+        background: #6366f1;
+        color: white;
+        border: none;
+        padding: 5px 15px;
+        border-radius: 8px;
+        margin-right: 15px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container py-5">
+      <div class="row justify-content-center">
+        <div class="col-lg-8 col-xl-7">
+          
+          <div class="card card-hero p-4 p-md-5">
+            <div class="text-center mb-5">
+              <div class="brand-icon mx-auto mb-3">
+                <i class="fa-solid fa-paper-plane"></i>
+              </div>
+              <h2 class="fw-bold mb-2">Waleed DM Sender</h2>
+              <p class="text-muted">Automate your Instagram outreach with precision.</p>
+            </div>
+ 
+            {% if error %}
+              <div class="alert alert-danger border-0 rounded-4 shadow-sm" role="alert">
+                <i class="fa-solid fa-circle-exclamation me-2"></i> {{ error }}
+              </div>
+            {% endif %}
+ 
+            {% if message and not job_id %}
+              <div class="alert alert-info border-0 rounded-4 shadow-sm" role="alert">
+                <i class="fa-solid fa-circle-info me-2"></i> {{ message }}
+              </div>
+            {% endif %}
+ 
+            {% if job_id %}
+              <div class="job-container">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h5 class="mb-0">Job Status</h5>
+                  <span class="badge rounded-pill bg-dark">ID: {{ job_id }}</span>
+                </div>
+                
+                <p class="small text-muted mb-2">Monitor Live: <a href="{{ status_url }}" class="text-decoration-none">{{ status_url }}</a></p>
+ 
+                <div class="mb-4">
+                  <div class="d-flex justify-content-between mb-2">
+                    <span class="small fw-bold">Task Progress</span>
+                    <span id="progress-percent" class="small fw-bold">0%</span>
+                  </div>
+                  <div class="progress">
+                    <div id="job-progress" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%"></div>
+                  </div>
+                </div>
+ 
+                <div class="mb-4">
+                  <label class="small fw-bold mb-2 text-uppercase">Console Output</label>
+                  <pre id="job-status" class="status-box p-3 mb-0" style="white-space:pre-wrap; max-height: 200px; overflow-y: auto;">Initializing...</pre>
+                </div>
+ 
+                <div class="text-center">
+                  <a href="/" class="btn btn-outline-secondary w-100 rounded-3">
+                    <i class="fa-solid fa-plus me-2"></i>Start New Task
+                  </a>
+                </div>
+ 
+                <script>
+                  // ... [Keep your existing polling JS logic here] ...
+                  // Note: Make sure to update the progress percent text in your poll function
+                  // document.getElementById('progress-percent').textContent = progress + '%';
+                </script>
+              </div>
+ 
+            {% else %}
+              <form method="post" enctype="multipart/form-data" class="row g-4">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Instagram Username</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-user text-muted"></i></span>
+                    <input type="text" name="username" class="form-control border-start-0" placeholder="Username" required>
+                  </div>
+                </div>
+ 
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Password</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-lock text-muted"></i></span>
+                    <input type="password" name="password" class="form-control border-start-0" placeholder="••••••••" required>
+                  </div>
+                </div>
+ 
+                <div class="col-md-12">
+                  <label class="form-label small fw-bold">Recipient</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span>
+                    <input type="text" name="recipient" class="form-control border-start-0" placeholder="Username or Group Name" required>
+                  </div>
+                </div>
+ 
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Interval (Seconds)</label>
+                  <input type="number" name="interval" class="form-control" value="5" min="1">
+                </div>
+ 
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Prefix (Optional)</label>
+                  <input type="text" name="haters_name" class="form-control" placeholder="e.g. Boss">
+                </div>
+ 
+                <div class="col-12">
+                  <label class="form-label small fw-bold">Upload Message File (.txt)</label>
+                  <input class="form-control" type="file" name="message_file" accept=".txt" required>
+                  <div class="form-text small">Ensure one message per line in UTF-8 format.</div>
+                </div>
+ 
+                <div class="col-12 mt-4">
+                  <button type="submit" class="btn btn-primary w-100 shadow-sm py-3">
+                    <i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign
+                  </button>
+                </div>
+              </form>
+            {% endif %}
+          </div>
+ 
+          <div class="text-center mt-4 footer-note">
+            <p class="mb-1"><i class="fa-solid fa-shield-halved me-1"></i> Data is processed securely via HTTPS.</p>
+            <p class="opacity-75">Crafted with ❤️ by Waleed</p>
+          </div>
+ 
+        </div>
+      </div>
+    </div>
+ 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  </body>
+</html>
