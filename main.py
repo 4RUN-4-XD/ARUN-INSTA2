@@ -65,35 +65,26 @@ def check_cookies_login(cookies_raw):
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def find_thread_by_web_uid(cl, web_uid):
-    # ✅ Web UID 180... wali ko Inbox me se dhoondo - DM ho ya GC ho
-    # Pehle direct_thread se try karo - sahi tarika ye hi hai
-    try:
-        t = cl.direct_thread(web_uid, thread_v2_id=web_uid)
-        if t:
-            return t
-    except Exception:
-        pass
-    # Agar upar se na mile to Inbox ki list me se dhoondo
-    try:
-        threads = cl.direct_threads(amount=20)
-        for t in threads:
-            # thread.id ya thread.v2_id me se koi bhi match ho jaye
-            if str(getattr(t, 'id', '')) == str(web_uid) or str(getattr(t, 'v2_id', '')) == str(web_uid):
-                return t
-    except Exception:
-        pass
-    return None
+def send_universal(cl, msg, target_mode, target_id, target_thread):
+    # ✅ UNIVERSAL - Koi bhi UID ho, sab isi se chalegi
+    if target_mode == "web_uid":
+        # ✅ GROUP / DM / WEB / DIRECT / ANDAR ki - Koi bhi UID
+        # Thread khole bina, seedha thread_v2_id se bhejo
+        return cl.direct_send(msg, thread_ids=[target_id], thread_v2_id=target_id)
+    elif target_mode == "username":
+        return cl.direct_send(msg, [target_id])
+    elif target_mode == "group":
+        if target_thread:
+            return cl.direct_send(msg, thread_ids=[target_thread.id])
+        return cl.direct_send(msg, [target_id])
+    return cl.direct_send(msg, [target_id])
 
 def find_group_by_name(cl, group_name):
-    # ✅ Group Name ko Inbox me se dhoondo - Symbol wala naam bhi milega
     try:
         threads = cl.direct_threads(amount=30)
-        # Pehle pura naam match karo
         for t in threads:
             if t.title and t.title.strip().lower() == group_name.strip().lower():
                 return t
-        # Phir aadha naam match karo
         for t in threads:
             if t.title and group_name.strip().lower() in t.title.strip().lower():
                 return t
@@ -127,43 +118,34 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
     with jobs_lock:
         jobs[job_id]['message'] = f'{len(clients)} ID Login ho gayi: ' + ', '.join([u for _, u in clients])
 
-    # ✅ DIRECT - Pehle hi pehchan lega kya daala hai
+    # ✅ UNIVERSAL RECIPIENT - Kuch bhi daalo, sab chalega, Thread dhoondenge hi nahi
     clean_recipient = recipient.strip()
+    # Agar pura link daala hai to usme se sirf number nikal lo
+    # https://www.instagram.com/direct/t/1796582831402201/ -> 1796582831402201
+    if "direct/t/" in clean_recipient:
+        clean_recipient = clean_recipient.split("direct/t/")[-1].split("/")[0].split("?")[0].strip()
+    clean_digits = clean_recipient.replace("_", "").replace("-", "")
     target_mode = ""
     target_id = None
-    target_user_ids = None
     target_thread = None
 
-    if clean_recipient.isdigit():
-        # ✅ Number hai to Web UID hai - DM ho ya GC ho
+    if clean_digits.isdigit():
+        # ✅ KOI BHI UID - Group ki / DM ki / Web ki / Direct ki / Andar ki - Sab isi se
         target_mode = "web_uid"
-        target_id = int(clean_recipient)
+        target_id = int(clean_digits)
         with jobs_lock:
-            jobs[job_id]['message'] = f"Web UID mili: {clean_recipient} - Thread khol rahe hai..."
-        target_thread = find_thread_by_web_uid(clients[0][0], target_id)
-        if not target_thread:
-            with jobs_lock:
-                jobs[job_id]['status'] = 'error'
-                jobs[job_id]['message'] = f"Web UID wali Thread nahi mili! Ye ID us DM/GC me hai ya nahi check karo."
-            return
-        target_user_ids = [u.pk for u in target_thread.users]
-        with jobs_lock:
-            jobs[job_id]['message'] = f"Thread mil gayi, Users: {len(target_user_ids)} - Bhej rahe hai..."
+            jobs[job_id]['message'] = f"UID mili: {clean_recipient} - Seedha isi se bhej rahe hai..."
     else:
-        # ✅ Naam hai to pehle Username se try karo
         try:
             target_mode = "username"
             target_id = clients[0][0].user_id_from_username(clean_recipient)
-            target_user_ids = [target_id]
             with jobs_lock:
                 jobs[job_id]['message'] = f"Username mil gaya: {clean_recipient}"
         except Exception:
-            # Username se na mile to Group Name hai - Inbox me se dhoondo
             target_thread = find_group_by_name(clients[0][0], clean_recipient)
             if target_thread:
                 target_mode = "group"
                 target_id = target_thread.id
-                target_user_ids = [u.pk for u in target_thread.users]
                 with jobs_lock:
                     jobs[job_id]['message'] = f"Group mil gaya: {target_thread.title}"
             else:
@@ -194,14 +176,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
             formatted_message = f"{haters_name} {message}".strip()
             count += 1
             try:
-                # ✅ DIRECT SEND - Jo mode pehchana hai, usi se bhejo
-                if target_mode == "web_uid":
-                    # Web UID wali - Uski Thread ID se bhejo
-                    cl.direct_send(formatted_message, thread_ids=[target_thread.id])
-                elif target_mode == "username":
-                    cl.direct_send(formatted_message, [target_id])
-                elif target_mode == "group":
-                    cl.direct_send(formatted_message, thread_ids=[target_thread.id])
+                send_universal(cl, formatted_message, target_mode, target_id, target_thread)
                 with jobs_lock:
                     jobs[job_id]['message'] = f"Sent ({count}) by @{username} - {formatted_message[:40]}"
                     jobs[job_id]['progress'] = 100 if total == 1 else int(((count - 1) % total + 1) / total * 100)
