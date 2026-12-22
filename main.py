@@ -1,5 +1,5 @@
 from flask import Flask, request, render_template, jsonify, url_for, session, redirect
-import re, json
+import re, json, random
 from instagrapi import Client
 from werkzeug.utils import secure_filename
 import os
@@ -74,40 +74,56 @@ def find_group_by_name(cl, group_name):
     return None
 
 def keep_alive(clients, job_id):
-    # ✅ COOKIES EXPIRE NA HO - Har 2 minute me Ping, Session zinda rahega
     while not stop_flags.get(job_id):
-        time.sleep(120)  # 2 minute
+        time.sleep(120)
         if stop_flags.get(job_id):
             break
         for cl, username in clients:
             try:
-                # Chhota sa Ping - Insta ko lagega ID active hai
                 cl.account_info()
-                # Agar Insta ne nayi cookies di hai to wo khud update ho jayegi, hum logout nahi karenge
-                _ = cl.get_settings().get("cookies", {})
             except Exception:
-                # Ping fail ho to bhi rukenge nahi, Msg bhejna chalu rahega
                 pass
  
 def send_messages_from_file(job_id, cookies_list, recipient, message_file, interval, haters_name):
     with jobs_lock:
         jobs[job_id]['status'] = 'running'
         jobs[job_id]['progress'] = 0
-        jobs[job_id]['message'] = 'Starting Multi-ID...'
-    # ✅ CLIENT EK BAAR BANEGA - Har Msg pe naya nahi banega, isliye Cookies expire nahi hongi
+        jobs[job_id]['message'] = 'Safe Login shuru...'
+    # ✅ SIRF LOGIN SAFE KIYA HAI - Msg wala sab purana hi hai
     clients = []
-    for cookies_raw in cookies_list:
+    for idx, cookies_raw in enumerate(cookies_list):
         try:
             cookies = parse_cookies(cookies_raw)
             if "sessionid" not in cookies:
                 continue
             cl = Client()
-            # ✅ SESSION KO LAMBA RAKHNE KE LIYE - Device same rakha, har baar alag nahi
-            cl.set_settings({"cookies": cookies, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1", "country": "IN", "country_code": 91, "locale": "en_IN", "timezone_offset": 19800})
+            # ✅ SAME DEVICE HAR ID KE LIYE - Device badla to Hack lagega, isliye same rakha
+            cl.set_settings({
+                "cookies": cookies,
+                "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+                "country": "IN",
+                "country_code": 91,
+                "locale": "en_IN",
+                "timezone_offset": 19800
+            })
+            # ✅ EK SAATH LOGIN NAHI - Pehli ke baad har ID se pehle 5-9 sec rukenge
+            if idx > 0:
+                wait = random.randint(5, 9)
+                with jobs_lock:
+                    jobs[job_id]['message'] = f"Safe Login - {idx+1}vi ID ke liye {wait} sec ruk rahe hai, taaki Hack na lage..."
+                time.sleep(wait)
             cl.login_by_sessionid(cookies["sessionid"])
             info = cl.account_info()
             clients.append((cl, info.username))
-        except Exception:
+            with jobs_lock:
+                jobs[job_id]['message'] = f'{len(clients)} ID Safe Login ho gayi: ' + ', '.join([u for _, u in clients])
+            # ✅ Login ke baad 2 sec rukenge - Turant Msg nahi, Human jaisa
+            time.sleep(2)
+        except Exception as e:
+            # ✅ Ek ID fail ho to dusri rukegi nahi, chalu rahegi
+            with jobs_lock:
+                jobs[job_id]['message'] = f"Ek ID Login nahi hui, aage wali try kar rahe hai..."
+            time.sleep(3)
             continue
     if not clients:
         with jobs_lock:
@@ -117,7 +133,6 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
     with jobs_lock:
         jobs[job_id]['message'] = f'{len(clients)} ID Login ho gayi: ' + ', '.join([u for _, u in clients])
 
-    # ✅ KEEP-ALIVE START - Cookies apne aap expire nahi hongi, Logout nahi hoga
     keep_thread = threading.Thread(target=keep_alive, args=(clients, job_id), daemon=True)
     keep_thread.start()
 
@@ -162,7 +177,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
             jobs[job_id]['message'] = 'Message file khali hai!'
         return
     count = 0
-    last_refresh = time.time()
+    # ✅ MSG WALA SAB PURANA HI HAI - KUCH NAHI BADLA
     while True:
         if stop_flags.get(job_id):
             with jobs_lock:
@@ -172,6 +187,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
         for message in messages:
             if stop_flags.get(job_id):
                 break
+            # ✅ ROUND ROBIN - Har msg ke liye alag ID, ek ke baad ek - PURANA HI
             cl, username = clients[count % len(clients)]
             formatted_message = f"{haters_name} {message}".strip()
             count += 1
@@ -181,26 +197,9 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
                     jobs[job_id]['message'] = f"Sent ({count}) by @{username} - {formatted_message[:40]}"
                     jobs[job_id]['progress'] = 100 if total == 1 else int(((count - 1) % total + 1) / total * 100)
             except Exception as e:
-                err = str(e).lower()
-                # ✅ Agar Session expire bola to usi ID ko dobara Login karo, Logout mat karo
-                if "login_required" in err or "challenge" in err or "session" in err:
-                    with jobs_lock:
-                        jobs[job_id]['message'] = f"Session halka hua @{username} ka, dobara jod rahe hai..."
-                    try:
-                        # Usi Cookies se dobara login, nayi Cookies nahi chahiye
-                        cl.login_by_sessionid(cl.get_settings()["cookies"]["sessionid"])
-                    except Exception:
-                        pass
-                else:
-                    with jobs_lock:
-                        jobs[job_id]['message'] = f"Failed ({count}) by @{username}: {e}"
-            # ✅ Har 10 Msg ke baad Session ko Refresh karo, expire hone hi mat do
-            if count % 10 == 0 and time.time() - last_refresh > 60:
-                try:
-                    cl.account_info()
-                    last_refresh = time.time()
-                except Exception:
-                    pass
+                with jobs_lock:
+                    jobs[job_id]['message'] = f"Failed ({count}) by @{username}: {e}"
+            # ✅ INTERVAL BILKUL WAHI - Jitna tu Panel pe rakhega, utna hi - Koi random nahi
             time.sleep(interval)
         if total > 1 and len(clients) == 1:
             break
