@@ -6,18 +6,18 @@ import os
 import time
 import threading
 import uuid
-
+ 
 app = Flask(__name__)
 app.secret_key = "arun-cookies-secret-2026"
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 ALLOWED_EXTENSIONS = {'txt'}
-
+ 
 jobs = {}
 jobs_lock = threading.Lock()
 stop_flags = {}
-
+ 
 def parse_cookies(raw):
     cookies = {}
     if not raw:
@@ -45,7 +45,7 @@ def parse_cookies(raw):
             if k and v and k not in ["Domain", "Path", "Expires", "HttpOnly", "Secure", "SameSite"]:
                 cookies[k] = v
     return cookies
-
+ 
 def check_cookies_login(cookies_raw):
     try:
         cookies = parse_cookies(cookies_raw)
@@ -61,10 +61,10 @@ def check_cookies_login(cookies_raw):
         if "login_required" in err or "challenge" in err:
             return False, "Cookies Expire Ho Gayi!"
         return False, "Login Fail: " + str(e)[:100]
-
+ 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
+ 
 def send_messages_from_file(job_id, cookies_list, recipient, message_file, interval, haters_name):
     with jobs_lock:
         jobs[job_id]['status'] = 'running'
@@ -91,26 +91,51 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
         return
     with jobs_lock:
         jobs[job_id]['message'] = f'{len(clients)} ID Login ho gayi: ' + ', '.join([u for _, u in clients])
+
+    # ✅ DIRECT - Pehle hi pehchan lega kya daala hai, Try nahi karega
     clean_recipient = recipient.strip()
-    thread_id = clean_recipient if clean_recipient.isdigit() else None
-    recipient_id = None
-    is_group = True if thread_id else False
-    if not thread_id:
+    target_mode = ""  # username / group / web_uid
+    target_id = None
+    target_user_ids = None
+
+    if clean_recipient.isdigit():
+        # ✅ Number hai to Web UID hai - DM ho ya GC ho
+        target_mode = "web_uid"
+        target_id = int(clean_recipient)
+        with jobs_lock:
+            jobs[job_id]['message'] = f"Web UID mili: {clean_recipient} - Thread khol rahe hai..."
+        # Web UID ke liye Thread kholo aur uske Users nikal lo - 1 baar me
         try:
-            recipient_id = clients[0][0].user_id_from_username(recipient)
+            thread = clients[0][0].direct_thread_by_id(target_id)
+            target_user_ids = [u.pk for u in thread.users]
             with jobs_lock:
-                jobs[job_id]['message'] = f"Recipient username found: {recipient}"
+                jobs[job_id]['message'] = f"Thread mil gayi, Users: {len(target_user_ids)} - Bhej rahe hai..."
+        except Exception as e:
+            with jobs_lock:
+                jobs[job_id]['status'] = 'error'
+                jobs[job_id]['message'] = f"Web UID wali Thread nahi mili! ID us DM/GC me hai ya nahi check karo. Error: {e}"
+            return
+    else:
+        # ✅ Naam hai to pehle Username se try karo
+        try:
+            target_mode = "username"
+            target_id = clients[0][0].user_id_from_username(clean_recipient)
+            target_user_ids = [target_id]
+            with jobs_lock:
+                jobs[job_id]['message'] = f"Username mil gaya: {clean_recipient}"
         except Exception:
+            # Username se na mile to Group Name hai
             try:
-                recipient_id = clients[0][0].chat_id_from_name(recipient)
-                is_group = True
+                target_mode = "group"
+                target_id = clients[0][0].chat_id_from_name(clean_recipient)
                 with jobs_lock:
-                    jobs[job_id]['message'] = f"Group found: {recipient}"
+                    jobs[job_id]['message'] = f"Group mil gaya: {clean_recipient}"
             except Exception:
                 with jobs_lock:
                     jobs[job_id]['status'] = 'error'
-                    jobs[job_id]['message'] = 'Recipient username or group not found!'
+                    jobs[job_id]['message'] = 'Recipient nahi mila! Username / Group Name / UID check karo.'
                 return
+
     with open(message_file, 'r', encoding='utf-8') as f:
         messages = [line.strip() for line in f.readlines() if line.strip()]
     total = len(messages)
@@ -135,12 +160,13 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
             formatted_message = f"{haters_name} {message}".strip()
             count += 1
             try:
-                if thread_id:
-                    cl.direct_send(formatted_message, thread_ids=[int(thread_id)])
-                elif is_group:
-                    cl.chat_send_message(recipient_id, formatted_message)
-                else:
-                    cl.direct_send(formatted_message, [recipient_id])
+                # ✅ DIRECT SEND - Jo mode pehchana hai, usi se bhejo, Try nahi
+                if target_mode == "web_uid":
+                    cl.direct_send(formatted_message, user_ids=target_user_ids)
+                elif target_mode == "username":
+                    cl.direct_send(formatted_message, [target_id])
+                elif target_mode == "group":
+                    cl.chat_send_message(target_id, formatted_message)
                 with jobs_lock:
                     jobs[job_id]['message'] = f"Sent ({count}) by @{username} - {formatted_message[:40]}"
                     jobs[job_id]['progress'] = 100 if total == 1 else int(((count - 1) % total + 1) / total * 100)
@@ -159,7 +185,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
             jobs[job_id]['status'] = 'done'
             jobs[job_id]['message'] = 'All messages processed.'
             jobs[job_id]['progress'] = 100
-
+ 
 @app.route("/", methods=["GET", "POST"])
 def index():
     # ✅ LOGIN CHECK HATA DIYA - Ab seedha Sender khulega, Paste Cookies nahi chahiye
@@ -196,7 +222,7 @@ def index():
         status_url = url_for('job_status', job_id=job_id, _external=True)
         return render_template("index.html", job_id=job_id, status_url=status_url, message=f"Job started with {len(cookies_list)} IDs. Poll the status URL for updates.")
     return render_template("index.html")
-
+ 
 @app.route("/status/<job_id>", methods=["GET"])
 def job_status(job_id):
     with jobs_lock:
@@ -204,7 +230,7 @@ def job_status(job_id):
         if not info:
             return jsonify({"error": "job not found"}), 404
         return jsonify(info)
-
+ 
 @app.route("/stop/<job_id>", methods=["GET", "POST"])
 def stop_job(job_id):
     stop_flags[job_id] = True
@@ -213,17 +239,17 @@ def stop_job(job_id):
             jobs[job_id]['status'] = 'stopped'
             jobs[job_id]['message'] = 'Stopped by user.'
     return redirect("/")
-
+ 
 @app.route("/login", methods=["POST"])
 def login():
     # ✅ Purana Login ab use nahi hota, par rakha hai taaki error na aaye
     return redirect("/")
-
+ 
 @app.route("/logout")
 def logout():
     session.clear()
     return redirect("/")
-
+ 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 9000))
     app.run(debug=False, host="0.0.0.0", port=port)
