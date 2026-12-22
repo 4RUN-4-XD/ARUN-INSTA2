@@ -1,0 +1,4 @@
+uploads/
+cookies.txt
+__pycache__/
+*.pyc
