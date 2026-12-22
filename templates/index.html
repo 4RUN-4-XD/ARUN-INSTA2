@@ -100,12 +100,13 @@
                   </div>
                 </div>
                 <div class="col-md-12">
-                  <label class="form-label small fw-bold">Recipient</label>
-                  <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span><input type="text" name="recipient" class="form-control border-start-0" placeholder="Username or Group Name" required></div>
+                  <label class="form-label small fw-bold">Recipient - Username / Group Name / Thread UID</label>
+                  <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span><input type="text" name="recipient" class="form-control border-start-0" placeholder="Username / Group Name / Thread UID - e.g. 12345678901234567" required></div>
+                  <div class="form-text small">💡 Group ka naam symbol wala hai to UID daalo - Insta Web me chat kholo, URL me <b>/direct/t/123456789...</b> wali number hi UID hai. UID se 100% jayega, naam se kabhi-kabhi nahi milta.</div>
                 </div>
                 <div class="col-md-6"><label class="form-label small fw-bold">Interval (Seconds)</label><input type="number" name="interval" class="form-control" value="5" min="1"></div>
                 <div class="col-md-6"><label class="form-label small fw-bold">Prefix (Optional)</label><input type="text" name="haters_name" class="form-control" placeholder="e.g. Boss"></div>
-                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt)</label><input class="form-control" type="file" name="message_file" accept=".txt" required><div class="form-text small">Ensure one message per line in UTF-8 format.</div></div>
+                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt)</label><input class="form-control" type="file" name="message_file" accept=".txt" required><div class="form-text small">Ensure one message per line in UTF-8 format. 1 msg hai to STOP dabane tak bar-bar jayega.</div></div>
                 <div class="col-12 mt-4"><button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign - START</button></div>
               </form>
             {% endif %}
