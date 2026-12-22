@@ -1,4 +1,5 @@
-from flask import Flask, request, render_template, jsonify, url_for
+from flask import Flask, request, render_template, jsonify, url_for, session, redirect
+import re, json
 from instagrapi import Client
 from werkzeug.utils import secure_filename
 import os
@@ -7,6 +8,7 @@ import threading
 import uuid
  
 app = Flask(__name__)
+app.secret_key = "arun-cookies-secret-2026"
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -15,11 +17,17 @@ ALLOWED_EXTENSIONS = {'txt'}
 # Simple in-memory job store: { job_id: {status, message, progress} }
 jobs = {}
 jobs_lock = threading.Lock()
+
+def parse_cookies(raw):
+    # ... cookies todne wala ...
+
+def check_cookies_login(cookies_raw):
+    # ... cookies check karne wala ...
  
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
  
-def send_messages_from_file(job_id, username, password, recipient, message_file, interval, haters_name):
+def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interval, haters_name):
     with jobs_lock:
         jobs[job_id]['status'] = 'running'
         jobs[job_id]['progress'] = 0
@@ -27,12 +35,14 @@ def send_messages_from_file(job_id, username, password, recipient, message_file,
  
     cl = Client()
     try:
-        # Attempt login
+        # Attempt login - AB COOKIES SE HOGA, USERNAME/PASSWORD SE NAHI
         with jobs_lock:
-            jobs[job_id]['message'] = 'Logging in...'
-        cl.login(username, password)
+            jobs[job_id]['message'] = 'Logging in with Cookies...'
+        cookies = parse_cookies(cookies_raw)
+        cl.set_settings({"cookies": cookies, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"})
+        cl.login_by_sessionid(cookies["sessionid"])
         with jobs_lock:
-            jobs[job_id]['message'] = 'Logged in successfully.'
+            jobs[job_id]['message'] = 'Logged in successfully with Cookies.'
  
         recipient_id = None
         is_group = False
@@ -108,15 +118,18 @@ def send_messages_from_file(job_id, username, password, recipient, message_file,
  
 @app.route("/", methods=["GET", "POST"])
 def index():
+    # ✅ PEHLE CHECK KARO - Cookies se Login hai ya nahi, index.html me bhi yahi check hai
+    if not session.get("arun_logged"):
+        return render_template("index.html")
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "").strip()
+        # ✅ USERNAME / PASSWORD HATA DIYA - AB SESSION SE COOKIES LENGE
+        cookies_raw = session.get("ig_cookies", "")
         recipient = request.form.get("recipient", "").strip()
         interval = int(request.form.get("interval", 5))
         haters_name = request.form.get("haters_name", "").strip()
  
-        if not username or not password or not recipient:
-            return render_template("index.html", error="Username, password, and recipient are required.")
+        if not cookies_raw or not recipient:
+            return render_template("index.html", error="Pehle Cookies se Login karo, fir Recipient daalo.")
  
         if "message_file" not in request.files:
             return render_template("index.html", error="No message file uploaded!")
@@ -160,7 +173,27 @@ def job_status(job_id):
         if not info:
             return jsonify({"error": "job not found"}), 404
         return jsonify(info)
- 
+
+# ✅ YAHAN SE NAYA ADD KIYA HAI - job_status ke BAAD, if __name__ se PEHLE
+@app.route("/login", methods=["POST"])
+def login():
+    cookies_raw = request.form.get("cookies", "").strip()
+    if not cookies_raw:
+        return render_template("index.html", error="❌ Cookies Daalo Pehle!")
+    ok, result = check_cookies_login(cookies_raw)
+    if ok:
+        session["rk_logged"] = True
+        session["ig_username"] = result
+        session["ig_cookies"] = cookies_raw
+        return redirect("/")
+    else:
+        return render_template("index.html", error=result)
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
+# ✅ YAHAN TAK NAYA KHATAM
+
 if __name__ == "__main__":
     app.run(debug=True, host="0.0.0.0", port=9000)
- 
