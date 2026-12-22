@@ -81,24 +81,33 @@ def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interv
             jobs[job_id]['message'] = 'Logged in successfully with Cookies.'
         recipient_id = None
         is_group = False
-        try:
-            recipient_id = cl.user_id_from_username(recipient)
-            if recipient_id:
-                with jobs_lock:
-                    jobs[job_id]['message'] = f"Recipient username found: {recipient}"
-        except Exception:
-            recipient_id = None
-        if not recipient_id:
+        thread_id = None
+        clean_recipient = recipient.strip()
+        # ✅ NAYA - Agar sirf number hai to ye Thread UID / GC UID / DM UID hai
+        if clean_recipient.isdigit():
+            thread_id = clean_recipient
+            is_group = True
+            with jobs_lock:
+                jobs[job_id]['message'] = f"UID se bhej rahe hai: {thread_id}"
+        else:
             try:
-                recipient_id = cl.chat_id_from_name(recipient)
-                is_group = True
-                with jobs_lock:
-                    jobs[job_id]['message'] = f"Group found: {recipient}"
+                recipient_id = cl.user_id_from_username(recipient)
+                if recipient_id:
+                    with jobs_lock:
+                        jobs[job_id]['message'] = f"Recipient username found: {recipient}"
             except Exception:
-                with jobs_lock:
-                    jobs[job_id]['status'] = 'error'
-                    jobs[job_id]['message'] = 'Recipient username or group not found!'
-                return
+                recipient_id = None
+            if not recipient_id:
+                try:
+                    recipient_id = cl.chat_id_from_name(recipient)
+                    is_group = True
+                    with jobs_lock:
+                        jobs[job_id]['message'] = f"Group found: {recipient}"
+                except Exception:
+                    with jobs_lock:
+                        jobs[job_id]['status'] = 'error'
+                        jobs[job_id]['message'] = 'Recipient username or group not found!'
+                    return
         with open(message_file, 'r', encoding='utf-8') as f:
             messages = [line.strip() for line in f.readlines() if line.strip()]
         total = len(messages)
@@ -107,7 +116,6 @@ def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interv
                 jobs[job_id]['status'] = 'error'
                 jobs[job_id]['message'] = 'Uploaded file contains no messages.'
             return
-        # ✅ LOOP - Agar 1 msg hai to bar-bar jayega jab tak STOP na dabaye
         count = 0
         while True:
             if stop_flags.get(job_id):
@@ -121,7 +129,9 @@ def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interv
                 formatted_message = f"{haters_name} {message}".strip()
                 count += 1
                 try:
-                    if is_group:
+                    if thread_id:
+                        cl.direct_send(formatted_message, thread_ids=[int(thread_id)])
+                    elif is_group:
                         cl.chat_send_message(recipient_id, formatted_message)
                     else:
                         cl.direct_send(formatted_message, [recipient_id])
@@ -132,7 +142,6 @@ def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interv
                     with jobs_lock:
                         jobs[job_id]['message'] = f"Failed ({count}): {e}"
                 time.sleep(interval)
-            # ✅ Agar 1 se zyada msg hai to 1 baar me khatam, 1 msg hai to phir se loop
             if total > 1:
                 break
         if not stop_flags.get(job_id):
