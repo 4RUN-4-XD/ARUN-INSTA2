@@ -16,6 +16,7 @@ ALLOWED_EXTENSIONS = {'txt'}
 
 jobs = {}
 jobs_lock = threading.Lock()
+stop_flags = {}
 
 def parse_cookies(raw):
     cookies = {}
@@ -106,24 +107,39 @@ def send_messages_from_file(job_id, cookies_raw, recipient, message_file, interv
                 jobs[job_id]['status'] = 'error'
                 jobs[job_id]['message'] = 'Uploaded file contains no messages.'
             return
-        for idx, message in enumerate(messages, start=1):
-            formatted_message = f"{haters_name} {message}".strip()
-            try:
-                if is_group:
-                    cl.chat_send_message(recipient_id, formatted_message)
-                else:
-                    cl.direct_send(formatted_message, [recipient_id])
+        # ✅ LOOP - Agar 1 msg hai to bar-bar jayega jab tak STOP na dabaye
+        count = 0
+        while True:
+            if stop_flags.get(job_id):
                 with jobs_lock:
-                    jobs[job_id]['message'] = f"Sent ({idx}/{total})"
-                    jobs[job_id]['progress'] = int((idx / total) * 100)
-            except Exception as e:
-                with jobs_lock:
-                    jobs[job_id]['message'] = f"Failed to send message ({idx}/{total}): {e}"
-            time.sleep(interval)
-        with jobs_lock:
-            jobs[job_id]['status'] = 'done'
-            jobs[job_id]['message'] = 'All messages processed.'
-            jobs[job_id]['progress'] = 100
+                    jobs[job_id]['status'] = 'stopped'
+                    jobs[job_id]['message'] = f'Stopped by user after {count} messages.'
+                break
+            for message in messages:
+                if stop_flags.get(job_id):
+                    break
+                formatted_message = f"{haters_name} {message}".strip()
+                count += 1
+                try:
+                    if is_group:
+                        cl.chat_send_message(recipient_id, formatted_message)
+                    else:
+                        cl.direct_send(formatted_message, [recipient_id])
+                    with jobs_lock:
+                        jobs[job_id]['message'] = f"Sent ({count}) - {formatted_message[:40]}"
+                        jobs[job_id]['progress'] = 100 if total == 1 else int(((count - 1) % total + 1) / total * 100)
+                except Exception as e:
+                    with jobs_lock:
+                        jobs[job_id]['message'] = f"Failed ({count}): {e}"
+                time.sleep(interval)
+            # ✅ Agar 1 se zyada msg hai to 1 baar me khatam, 1 msg hai to phir se loop
+            if total > 1:
+                break
+        if not stop_flags.get(job_id):
+            with jobs_lock:
+                jobs[job_id]['status'] = 'done'
+                jobs[job_id]['message'] = 'All messages processed.'
+                jobs[job_id]['progress'] = 100
     except Exception as e:
         with jobs_lock:
             jobs[job_id]['status'] = 'error'
@@ -153,6 +169,7 @@ def index():
         job_id = str(uuid.uuid4())
         with jobs_lock:
             jobs[job_id] = {'status': 'queued', 'message': 'Job queued.', 'progress': 0}
+        stop_flags[job_id] = False
         thread = threading.Thread(target=send_messages_from_file, args=(job_id, cookies_raw, recipient, file_path, interval, haters_name), daemon=True)
         thread.start()
         status_url = url_for('job_status', job_id=job_id, _external=True)
@@ -166,6 +183,15 @@ def job_status(job_id):
         if not info:
             return jsonify({"error": "job not found"}), 404
         return jsonify(info)
+
+@app.route("/stop/<job_id>", methods=["GET", "POST"])
+def stop_job(job_id):
+    stop_flags[job_id] = True
+    with jobs_lock:
+        if job_id in jobs:
+            jobs[job_id]['status'] = 'stopped'
+            jobs[job_id]['message'] = 'Stopped by user.'
+    return redirect("/")
 
 @app.route("/login", methods=["POST"])
 def login():
