@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ARUN IG SENDER</title>
+    <title>ARUN IG SENDER - MULTI ID</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -28,34 +28,14 @@
       <div class="row justify-content-center">
         <div class="col-lg-8 col-xl-7">
           <div class="card card-hero p-4 p-md-5">
-            {% if not session.get('arun_logged') %}
-            <div class="text-center mb-5">
-              <div class="brand-icon mx-auto mb-3"><i class="fa-solid fa-cookie-bite"></i></div>
-              <h2 class="fw-bold mb-2">ARUN-4XD LOGIN</h2>
-              <p class="text-muted">Cookies se Login karo. Username / Password nahi chahiye.</p>
-            </div>
-            {% if error %}
-              <div class="alert alert-danger border-0 rounded-4 shadow-sm" role="alert"><i class="fa-solid fa-circle-exclamation me-2"></i> {{ error }}</div>
-            {% endif %}
-            <form method="post" action="/login" class="row g-4">
-              <div class="col-12">
-                <label class="form-label small fw-bold"><i class="fa-solid fa-cookie-bite me-1"></i> Instagram Cookies Paste Karo</label>
-                <textarea name="cookies" class="form-control" rows="5" placeholder="sessionid=6262xxxx...; ds_user_id=...; csrftoken=..." required></textarea>
-                <div class="form-text small">Insta -&gt; Inspect -&gt; Application -&gt; Cookies se copy karke yahan paste karo. Sirf sessionid bhi chalega.</div>
-              </div>
-              <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-right-to-bracket me-2"></i>LOGIN WITH COOKIES - ARUN-4XD</button>
-              </div>
-            </form>
-            {% else %}
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div class="d-flex align-items-center gap-2">
                 <div class="brand-icon" style="width:45px;height:45px;font-size:1.1rem;"><i class="fa-solid fa-paper-plane"></i></div>
-                <div><h2 class="fw-bold mb-0" style="font-size:1.4rem;">ARUN IG SENDER</h2><small class="text-muted">Welcome, 👑 Arun-4xd | ✅ Cookies Login | @{{ session.get('ig_username','') }}</small></div>
+                <div><h2 class="fw-bold mb-0" style="font-size:1.4rem;">ARUN IG SENDER</h2><small class="text-muted">Welcome, 👑 Arun-4xd | ✅ Multi-ID Mode | 5 ID / 10 ID - Jitni daaloge utni chalegi</small></div>
               </div>
               <a href="/logout" class="btn btn-outline-danger btn-sm rounded-3"><i class="fa-solid fa-right-from-bracket me-1"></i>Logout</a>
             </div>
-            <p class="text-muted text-center">Automate your Instagram outreach with precision.</p>
+            <p class="text-muted text-center">Multi-ID se ek hi GC me ek ke baad ek msg bhejo.</p>
             {% if error %}
               <div class="alert alert-danger border-0 rounded-4 shadow-sm" role="alert"><i class="fa-solid fa-circle-exclamation me-2"></i> {{ error }}</div>
             {% endif %}
@@ -96,20 +76,20 @@
                 <div class="col-12">
                   <div class="alert alert-success border-0 rounded-4 py-2 px-3 d-flex align-items-center gap-2">
                     <i class="fa-solid fa-circle-check"></i>
-                    <span class="small fw-bold">✅ Logged In With Cookies as @{{ session.get('ig_username','') }} - Username / Password ki zarurat nahi</span>
+                    <span class="small fw-bold">✅ Multi-ID Mode - Paste wala hata diya, ab Cookies File se chalega</span>
                   </div>
                 </div>
                 <div class="col-md-12">
                   <label class="form-label small fw-bold">Recipient - Username / Group Name / Thread UID</label>
                   <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span><input type="text" name="recipient" class="form-control border-start-0" placeholder="Username / Group Name / Thread UID - e.g. 12345678901234567" required></div>
-                  <div class="form-text small">💡 Group ka naam symbol wala hai to UID daalo - Insta Web me chat kholo, URL me <b>/direct/t/123456789...</b> wali number hi UID hai. UID se 100% jayega, naam se kabhi-kabhi nahi milta.</div>
+                  <div class="form-text small">💡 Group ka naam symbol wala hai to UID daalo - Insta Web me chat kholo, URL me <b>/direct/t/123456789...</b> wali number hi UID hai.</div>
                 </div>
-                <div class="col-md-6"><label class="form-label small fw-bold">Interval (Seconds)</label><input type="number" name="interval" class="form-control" value="5" min="1"></div>
+                <div class="col-md-6"><label class="form-label small fw-bold">Interval (Seconds)</label><input type="number" name="interval" class="form-control" value="8" min="1"><div class="form-text small">Multi-ID ke liye 8 sec best hai, logout nahi hogi.</div></div>
                 <div class="col-md-6"><label class="form-label small fw-bold">Prefix (Optional)</label><input type="text" name="haters_name" class="form-control" placeholder="e.g. Boss"></div>
-                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt)</label><input class="form-control" type="file" name="message_file" accept=".txt" required><div class="form-text small">Ensure one message per line in UTF-8 format. 1 msg hai to STOP dabane tak bar-bar jayega.</div></div>
-                <div class="col-12 mt-4"><button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign - START</button></div>
+                <div class="col-12"><label class="form-label small fw-bold"><i class="fa-solid fa-cookie-bite me-1"></i> Upload Cookies File (.txt) - Multi ID</label><input class="form-control" type="file" name="cookies_file" accept=".txt" required><div class="form-text small">1 line me 1 ID ki cookies. Jaise:<br>Line 1: sessionid=AAA...; ds_user_id=111...<br>Line 2: sessionid=BBB...; ds_user_id=222...<br>5 ID hai to 5 line, 10 ID hai to 10 line. Jitni line utni ID chalegi, ek ke baad ek.</div></div>
+                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt)</label><input class="form-control" type="file" name="message_file" accept=".txt" required><div class="form-text small">1 line me 1 msg. 1 msg hai to STOP dabane tak bar-bar jayega, har baar alag ID se.</div></div>
+                <div class="col-12 mt-4"><button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign - START - MULTI ID</button></div>
               </form>
-            {% endif %}
             {% endif %}
           </div>
           <div class="text-center mt-4 footer-note"><p class="mb-1"><i class="fa-solid fa-shield-halved me-1"></i> Data is processed securely via HTTPS.</p><p class="opacity-75"> CREATED BY ARUN FORXD | 👑 ARUN-4XD</p></div>
