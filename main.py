@@ -51,7 +51,9 @@ def allowed_file(filename):
 
 def send_universal(cl, msg, target_mode, target_id, target_thread):
     if target_mode == "web_uid":
-        return cl.direct_send(msg, thread_ids=[target_id], thread_v2_id=target_id)
+        # ✅ THIK KIYA - thread_v2_id hata diya, ye version usko samajhta hi nahi
+        # Ab sirf thread_ids se bhejega - Koi bhi UID ho, Group / DM / Web / Direct
+        return cl.direct_send(msg, thread_ids=[target_id])
     elif target_mode == "username":
         return cl.direct_send(msg, [target_id])
     elif target_mode == "group":
@@ -132,10 +134,10 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
         return
     with jobs_lock:
         jobs[job_id]['message'] = f'{len(clients)} ID Login ho gayi: ' + ', '.join([u for _, u in clients])
-
+ 
     keep_thread = threading.Thread(target=keep_alive, args=(clients, job_id), daemon=True)
     keep_thread.start()
-
+ 
     clean_recipient = recipient.strip()
     if "direct/t/" in clean_recipient:
         clean_recipient = clean_recipient.split("direct/t/")[-1].split("/")[0].split("?")[0].strip()
@@ -143,7 +145,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
     target_mode = ""
     target_id = None
     target_thread = None
-
+ 
     if clean_digits.isdigit():
         target_mode = "web_uid"
         target_id = int(clean_digits)
@@ -167,7 +169,7 @@ def send_messages_from_file(job_id, cookies_list, recipient, message_file, inter
                     jobs[job_id]['status'] = 'error'
                     jobs[job_id]['message'] = 'Recipient nahi mila! Username / Group Name / UID check karo.'
                 return
-
+ 
     with open(message_file, 'r', encoding='utf-8') as f:
         messages = [line.strip() for line in f.readlines() if line.strip()]
     total = len(messages)
