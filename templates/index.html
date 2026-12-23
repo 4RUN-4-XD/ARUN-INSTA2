@@ -22,6 +22,12 @@
       .footer-note { color: rgba(255, 255, 255, 0.9); font-size: 0.85rem; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
       input[type="file"]::file-selector-button { background: #6366f1; color: white; border: none; padding: 5px 15px; border-radius: 8px; margin-right: 15px; cursor: pointer; }
       .to-box { background: #e0f2fe; border: 1px solid #38bdf8; border-radius: 12px; padding: 12px 15px; }
+      .task-chip { border-radius: 20px; padding: 6px 12px; font-size: 12px; font-weight: 600; text-decoration: none; display: inline-block; margin: 3px; }
+      .task-running { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+      .task-stopped { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+      .task-active { outline: 2px solid #6366f1; outline-offset: 1px; }
+      /* ✅ NAYA - ID Status Board ke liye */
+      .id-status-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 15px; }
     </style>
   </head>
   <body>
@@ -32,12 +38,24 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div class="d-flex align-items-center gap-2">
                 <div class="brand-icon" style="width:45px;height:45px;font-size:1.1rem;"><i class="fa-solid fa-paper-plane"></i></div>
-                <div><h2 class="fw-bold mb-0" style="font-size:1.4rem;">ARUN IG SENDER</h2><small class="text-muted">Welcome, 👑 Arun-4xd | ✅ Multi-ID Mode | 5 ID / 10 ID - Jitni daaloge utni chalegi</small></div>
+                <div><h2 class="fw-bold mb-0" style="font-size:1.4rem;">ARUN IG SENDER</h2><small class="text-muted">Welcome, 👑 Arun-4xd | ✅ Multi-ID Mode | ♾️ Unlimited Panel - Jitne chahe utne</small></div>
               </div>
-              <!-- ✅ LOGOUT IDs - Dabayega to ID Logout likh ke aayega, STOP pe Logout nahi hoga -->
+              {% if job_id %}
+              <button onclick="logoutThisPanel()" class="btn btn-outline-danger btn-sm rounded-3"><i class="fa-solid fa-right-from-bracket me-1"></i>Logout Is Panel Ki IDs</button>
+              {% else %}
               <button onclick="logoutIds()" class="btn btn-outline-danger btn-sm rounded-3"><i class="fa-solid fa-right-from-bracket me-1"></i>Logout IDs</button>
+              {% endif %}
             </div>
-            <p class="text-muted text-center">Multi-ID se ek hi GC me ek ke baad ek msg bhejo.</p>
+            {% if tasks %}
+            <div class="alert alert-light border rounded-4 mb-3">
+              <div class="small fw-bold mb-2">📂 SAB PANEL - {{ tasks|length }} Task - Kisi pe click karke uska Panel dekho:</div>
+              {% for t in tasks %}
+              <a href="/task/{{ t.job_id }}" class="task-chip {% if t.status=='running' or t.status=='queued' %}task-running{% else %}task-stopped{% endif %} {% if t.job_id==job_id %}task-active{% endif %}">{{ loop.index }}. {{ t.recipient_display or t.recipient }} - {{ t.status }} {% if t.status=='running' %}🟢{% elif t.status=='stopped' %}🔴{% else %}⏳{% endif %}</a>
+              {% endfor %}
+              <div class="mt-2"><a href="/?new=1" class="btn btn-success btn-sm rounded-3"><i class="fa-solid fa-plus me-1"></i> + NEW TASK - Naya Panel - Purana Chalta Rahega</a></div>
+            </div>
+            {% endif %}
+            <p class="text-muted text-center">Multi-ID se ek hi time pe jitne chahe utne GC / DM me bhejo - Unhi IDs se ya alag IDs se.</p>
             {% if error %}
               <div class="alert alert-danger border-0 rounded-4 shadow-sm" role="alert"><i class="fa-solid fa-circle-exclamation me-2"></i> {{ error }}</div>
             {% endif %}
@@ -46,34 +64,36 @@
             {% endif %}
             {% if job_id %}
               <div class="job-container">
-                <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0">Job Status</h5><span class="badge rounded-pill bg-dark">ID: {{ job_id }}</span></div>
-                <!-- ✅ KISKE PAAS JA RAHA HAI - Uska Naam yahan aayega -->
+                <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0">Job Status - {{ last_config.recipient_display if last_config and last_config.recipient_display else '' }}</h5><span class="badge rounded-pill bg-dark">ID: {{ job_id[:8] }}</span></div>
                 <div class="to-box mb-3">
-                  <div class="small text-muted">📩 <b>Bhej rahe hai:</b></div>
-                  <div id="toName" class="fw-bold" style="font-size:1.05rem;">{{ last_config.recipient_display if last_config and last_config.recipient_display else (last_config.recipient if last_config else '') }}</div>
-                  <div class="small text-muted">Recipient: {{ last_config.recipient if last_config else '' }} | IDs: Login hai ✅ - STOP pe Logout nahi hogi</div>
+                  <div class="small text-muted">📩 <b>Bhej rahe hai - Is GC / DM ka Naam:</b></div>
+                  <div id="toName" class="fw-bold" style="font-size:1.2rem;">{{ last_config.recipient_display if last_config and last_config.recipient_display else (last_config.recipient if last_config else '') }}</div>
+                  <div class="small text-muted">Recipient: {{ last_config.recipient if last_config else '' }} | IDs: Login hai ✅ - STOP pe Logout nahi hogi - Sirf ye Panel rukega, Baki chalte rahenge</div>
+                </div>
+                <!-- ✅ NAYA 1 - ID STATUS BOARD - Kisi Task me koi ID nahi chal rahi to uska Naam yahan aayega -->
+                <div id="id-status-box" class="id-status-box mb-3 d-none">
+                  <div class="small fw-bold mb-2">👤 Is Panel Ki IDs Ka Status - Kaun chal rahi, kaun nahi:</div>
+                  <div id="id-status-list" class="small" style="line-height:1.8;"></div>
+                  <div class="small text-muted mt-1">💡 Cookie Expire hogi to khud Refresh karke firse chalegi, Panel rukega nahi.</div>
                 </div>
                 <p class="small text-muted mb-2">Monitor Live: <a href="{{ status_url }}" class="text-decoration-none">{{ status_url }}</a></p>
                 <div class="mb-4"><div class="d-flex justify-content-between mb-2"><span class="small fw-bold">Task Progress</span><span id="progress-percent" class="small fw-bold">0%</span></div><div class="progress"><div id="job-progress" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%"></div></div></div>
-                <!-- ✅ CONSOLE BADA KAR DIYA - Pehle 200px tha, ab 420px -->
                 <div class="mb-4"><label class="small fw-bold mb-2 text-uppercase">Console Output</label><pre id="job-status" class="status-box p-3 mb-0" style="white-space:pre-wrap; max-height: 420px; min-height: 280px; overflow-y: auto; font-size:14px; line-height:1.6;">Initializing...</pre></div>
                 <div class="d-grid gap-2">
-                  <!-- ✅ STOP - Ab link nahi, Button hai, Panel pe nahi jayega, wahi rahega -->
-                  <button onclick="stopJob('{{ job_id }}')" id="stop-btn" class="btn btn-danger w-100 rounded-3 py-2"><i class="fa-solid fa-stop me-2"></i>STOP - ROK DO</button>
-                  <!-- ✅ STOP KE NICHE BACK TO PANEL -->
+                  <button onclick="stopJob('{{ job_id }}')" id="stop-btn" class="btn btn-danger w-100 rounded-3 py-2"><i class="fa-solid fa-stop me-2"></i>STOP - ROK DO - SIRF IS PANEL KO</button>
                   <a href="/?back=1" class="btn btn-outline-secondary w-100 rounded-3"><i class="fa-solid fa-arrow-left me-2"></i>⬅️ BACK TO PANEL</a>
+                  <a href="/?new=1" class="btn btn-success w-100 rounded-3"><i class="fa-solid fa-plus me-2"></i>➕ NEW TASK - Naya Panel - Ye Wala Chalta Rahega</a>
                   <a href="/" class="btn btn-outline-primary w-100 rounded-3"><i class="fa-solid fa-plus me-2"></i>Start New Task</a>
-                  <!-- ✅ LOGOUT IDs - Alag se, jab tu chahe tab Logout kar sake -->
-                  <button onclick="logoutIds()" class="btn btn-outline-danger w-100 rounded-3"><i class="fa-solid fa-right-from-bracket me-2"></i>🚪 LOGOUT IDs - ID Logout Karo</button>
+                  <button onclick="logoutThisPanel()" class="btn btn-outline-danger w-100 rounded-3"><i class="fa-solid fa-right-from-bracket me-2"></i>🚪 LOGOUT - SIRF IS PANEL KI IDs - Dusre Panel Wali Nahi Hogi</button>
                 </div>
-                <div id="stop-msg" class="alert alert-warning mt-3 d-none">✅ STOP ho gaya - IDs abhi bhi Login hai - Logout nahi hui. Dobara Start kar sakte ho.</div>
+                <div id="stop-msg" class="alert alert-warning mt-3 d-none">✅ STOP ho gaya - Sirf ye Panel ruka hai, Dusre Panel chalte rahenge. IDs abhi bhi Login hai - Logout nahi hui.</div>
                 <div id="logout-msg" class="alert alert-danger mt-3 d-none">🚪 ID Logout ho gayi - Ab dobara Cookies File dalni padegi.</div>
                 <script>
                   const jobId = "{{ job_id }}";
                   function stopJob(id){
                     fetch('/stop/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
                       document.getElementById('stop-msg').classList.remove('d-none');
-                      document.getElementById('job-status').textContent += '\n✅ STOP ho gaya - IDs abhi bhi Login hai - Panel pe nahi jayega';
+                      document.getElementById('job-status').textContent += '\n✅ STOP ho gaya - Sirf ye Panel ruka, Dusre chalte rahenge - IDs abhi bhi Login hai - Panel pe nahi jayega';
                       const btn = document.getElementById('stop-btn');
                       if(btn){ btn.style.display='none'; }
                     });
@@ -86,10 +106,31 @@
                       alert('🚪 ID Logout ho gayi');
                     });
                   }
+                  function logoutThisPanel(){
+                    if(!confirm('Sirf IS Panel ki IDs Logout karni hai? Jo ID dusre Panel me chal rahi hai wo Logout nahi hogi, chalti rahegi.')) return;
+                    fetch('/logout-task/'+jobId,{method:'POST'}).then(r=>r.json()).then(d=>{
+                      document.getElementById('logout-msg').classList.remove('d-none');
+                      document.getElementById('logout-msg').textContent = '🚪 ' + (d.message || 'ID Logout ho gayi');
+                      alert('🚪 ' + (d.message || 'ID Logout ho gayi'));
+                    });
+                  }
                   function checkStatus(){
                     fetch("/status/" + jobId).then(r => r.json()).then(data => {
                       document.getElementById("job-status").textContent = data.message || "Waiting...";
                       if(data.recipient_display){ document.getElementById("toName").textContent = data.recipient_display; }
+                      // ✅ NAYA - ID Status Board dikhao - Kaunsi ID nahi chal rahi, uska Naam
+                      if(data.id_status){
+                        const box = document.getElementById("id-status-box");
+                        const list = document.getElementById("id-status-list");
+                        box.classList.remove("d-none");
+                        let html = "";
+                        for(let name in data.id_status){
+                          let st = data.id_status[name];
+                          let color = st.includes("❌") ? "color:#dc2626;font-weight:700;" : st.includes("⚠️") ? "color:#d97706;" : "color:#166534;";
+                          html += `<div style="${color}">• @${name} - ${st}</div>`;
+                        }
+                        list.innerHTML = html;
+                      }
                       document.getElementById("job-progress").style.width = (data.progress || 0) + "%";
                       document.getElementById("progress-percent").textContent = (data.progress || 0) + "%";
                       if(data.status === "stopped" || data.status === "done" || data.status === "error"){
@@ -112,26 +153,25 @@
                 <div class="col-12">
                   <div class="alert alert-success border-0 rounded-4 py-2 px-3 d-flex align-items-center gap-2">
                     <i class="fa-solid fa-circle-check"></i>
-                    <span class="small fw-bold">✅ Multi-ID Mode - Paste wala hata diya, ab Cookies File se chalega</span>
+                    <span class="small fw-bold">✅ Multi-ID Mode - ♾️ Unlimited Panel - Ek Panel chal raha hai to bhi Naya Panel laga sakte ho, purana rukega nahi</span>
                   </div>
                   {% if last_config and (last_config.cookies_file or last_config.message_file) %}
                   <div class="alert alert-info border-0 rounded-4 py-2 px-3 small">
-                    ✅ <b>Pehle wali Files lagi hui hai</b> - Back karke aaye ho to dobara dalne ki zarurat nahi. Change karni ho to nayi daal do, nahi to khali chhod do, purani wali hi chalegi. IDs abhi bhi Login hai.
+                    ✅ <b>Pehle wali Files lagi hui hai</b> - Back karke aaye ho to dobara dalne ki zarurat nahi. Change karni ho to nayi daal do, nahi to khali chhod do, purani wali hi chalegi. IDs abhi bhi Login hai.<br>
+                    💡 <b>Naye Panel ke liye:</b> Nayi GC / DM dalo, Nayi Msg File dalo. Cookies khali chhod di to wahi 5 ID is Panel me bhi chalengi, Alag IDs chalani hai to nayi Cookies File daal do.
                   </div>
                   {% endif %}
                 </div>
                 <div class="col-md-12">
-                  <label class="form-label small fw-bold">Recipient - Username / Group Name / Thread UID</label>
-                  <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span><input type="text" name="recipient" class="form-control border-start-0" placeholder="Username / Group Name / Thread UID - e.g. 12345678901234567" value="{{ last_config.recipient if last_config else '' }}" required></div>
-                  <div class="form-text small">💡 Group ka naam symbol wala hai to UID daalo - Insta Web me chat kholo, URL me <b>/direct/t/123456789...</b> wali number hi UID hai.</div>
+                  <label class="form-label small fw-bold">Recipient - Username / Group Name / Thread UID - Is Panel ke liye Naya</label>
+                  <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-at text-muted"></i></span><input type="text" name="recipient" class="form-control border-start-0" placeholder="Username / Group Name / Thread UID - e.g. 12345678901234567 - Is Panel ke liye Naya GC / DM" value="" required></div>
+                  <div class="form-text small">💡 Har Panel ke liye alag GC / DM dalo. Group ka naam symbol wala hai to UID daalo - Insta Web me chat kholo, URL me <b>/direct/t/123456789...</b> wali number hi UID hai.</div>
                 </div>
-                <div class="col-md-6"><label class="form-label small fw-bold">Interval (Seconds)</label><input type="number" name="interval" class="form-control" value="{{ last_config.interval if last_config else 8 }}" min="1"><div class="form-text small">Multi-ID ke liye 8 sec best hai, logout nahi hogi.</div></div>
-                <div class="col-md-6"><label class="form-label small fw-bold">Prefix (Optional)</label><input type="text" name="haters_name" class="form-control" placeholder="e.g. Boss" value="{{ last_config.haters_name if last_config else '' }}"></div>
-                <!-- ✅ COOKIES FILE - Pehle wali lagi hai to required nahi, Change karni ho to nayi daal do -->
-                <div class="col-12"><label class="form-label small fw-bold"><i class="fa-solid fa-cookie-bite me-1"></i> Upload Cookies File (.txt) - Multi ID {% if last_config and last_config.cookies_file %} - ✅ Pehle wali lagi hui hai: {{ last_config.cookies_file }} {% endif %}</label><input class="form-control" type="file" name="cookies_file" accept=".txt" {% if not last_config or not last_config.cookies_file %}required{% endif %}><div class="form-text small">{% if last_config and last_config.cookies_file %}Pehle wali lagi hui hai, Change karni ho to nayi daal do, nahi to khali chhod do.<br>{% endif %}1 line me 1 ID ki cookies. Jaise:<br>Line 1: sessionid=AAA...; ds_user_id=111...<br>Line 2: sessionid=BBB...; ds_user_id=222...<br>5 ID hai to 5 line, 10 ID hai to 10 line. Jitni line utni ID chalegi, ek ke baad ek.</div></div>
-                <!-- ✅ MSG FILE - Pehle wali lagi hai to required nahi -->
-                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt) {% if last_config and last_config.message_file %} - ✅ Pehle wali lagi hui hai: {{ last_config.message_file }} {% endif %}</label><input class="form-control" type="file" name="message_file" accept=".txt" {% if not last_config or not last_config.message_file %}required{% endif %}><div class="form-text small">{% if last_config and last_config.message_file %}Pehle wali lagi hui hai, Change karni ho to nayi daal do.<br>{% endif %}1 line me 1 msg. 1 msg hai to STOP dabane tak bar-bar jayega, har baar alag ID se.</div></div>
-                <div class="col-12 mt-4"><button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign - START - MULTI ID</button></div>
+                <div class="col-md-6"><label class="form-label small fw-bold">Interval (Seconds) - Is Panel ke liye alag</label><input type="number" name="interval" class="form-control" value="{{ last_config.interval if last_config else 8 }}" min="1"><div class="form-text small">Har Panel ka Interval alag rakh sakte ho - Panel 1 me 8 sec, Panel 2 me 10 sec.</div></div>
+                <div class="col-md-6"><label class="form-label small fw-bold">Prefix (Optional) - Is Panel ke liye</label><input type="text" name="haters_name" class="form-control" placeholder="e.g. Boss" value=""></div>
+                <div class="col-12"><label class="form-label small fw-bold"><i class="fa-solid fa-cookie-bite me-1"></i> Upload Cookies File (.txt) - Multi ID - Is Panel ke liye {% if last_config and last_config.cookies_file %} - ✅ Pehle wali lagi hui hai: {{ last_config.cookies_file }} {% endif %}</label><input class="form-control" type="file" name="cookies_file" accept=".txt"><div class="form-text small">{% if last_config and last_config.cookies_file %}Pehle wali lagi hui hai, Khali chhod diya to wahi 5 ID is Panel me bhi chalengi. Alag IDs chalani hai to nayi Cookies File daal do.<br>{% endif %}1 line me 1 ID ki cookies. Jaise:<br>Line 1: sessionid=AAA...; ds_user_id=111...<br>Line 2: sessionid=BBB...; ds_user_id=222...<br>5 ID hai to 5 line, 10 ID hai to 10 line. Jitni line utni ID chalegi, ek ke baad ek.</div></div>
+                <div class="col-12"><label class="form-label small fw-bold">Upload Message File (.txt) - Is Panel ke liye NAYI File</label><input class="form-control" type="file" name="message_file" accept=".txt" required><div class="form-text small">Har Panel ki alag Msg File hogi. Panel 1 me alag Msg, Panel 2 me alag Msg jayega. Isliye har Naye Panel ke liye Nayi File dalo.</div></div>
+                <div class="col-12 mt-4"><button type="submit" class="btn btn-primary w-100 shadow-sm py-3"><i class="fa-solid fa-paper-plane me-2"></i>Launch DM Campaign - START - MULTI ID - IS PANEL KO CHALU KARO</button></div>
               </form>
             {% endif %}
           </div>
@@ -141,7 +181,6 @@
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-      // ✅ Upar wale Logout ke liye bhi same function - Job page pe na ho to bhi chalega
       function logoutIds(){
         if(!confirm('Kya ID Logout karni hai? STOP pe ID Login rehti hai, Logout dabane pe hi Logout hogi.')) return;
         fetch('/logout-ids',{method:'POST'}).then(r=>r.json()).then(d=>{
